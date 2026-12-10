@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Project 1tg (AI Telegram Content Distribution)
 
-> **Role:** Living architectural map & single source of truth for solo Tech Lead development.
+> **Role:** Living architectural map & single source of truth for Tech Lead development.
 > **Stack:** Next.js 16.4.5 (App Router) • React 19.3 • TypeScript 5 • Drizzle ORM 0.45 • PostgreSQL • Zod 4.6 • Vercel AI SDK v7 (`@ai-sdk/openai`, `@ai-sdk/react`) • Vitest 4.1 • Tailwind CSS v4.
 > **Hardware Constraint:** Local dev / VPS host with **8 GB RAM** (`pg.Pool max: 5`, stop Postgres/Ollama when idle).
 
@@ -37,7 +37,8 @@ Dependencies must flow strictly **top-down**. Lower layers must **never** import
 - [ ] `src/app/api/chat_llm/route.ts` — `GET` (chats/history), `POST` (Ollama streaming + `X-Chat-Id` header + `onFinish` DB save), `DELETE` (cascade delete).
 - [ ] `src/app/(frontend)/chat/page.tsx` & `_components/` — Main chat UI (`useChat` + `DefaultChatTransport`) with "Post to Sandbox" button.
 - [ ] `src/app/api/agents/posts/route.ts` & `src/app/(frontend)/sandbox/page.tsx` — Telegram Channel Simulator feed & `agentTrace` inspector.
-- [ ] `src/app/api/dev/postgre/route.ts` & `src/app/(frontend)/dev/postgre/page.tsx` — Allowlist-based internal DB viewer (`NODE_ENV === 'development'`).
+- [x] `src/app/api/dev/postgre/route.ts` & `src/app/(frontend)/dev/postgre/page.tsx` — Allowlist-based internal DB inspector (`NODE_ENV === 'development'`) with pagination, `PATCH` inline editing, `readOnlyColumns` protection, and `jsonb` rendering for `posts.agentTrace`.
+
 
 ### Step 2: Multi-Agent Content Pipeline (`analyst -> writer -> editor`)
 - [ ] `src/agents/core/llm_client.ts` — Model wrapper, token metering, `AbortSignal.timeout(25000)`, `stopWhen: stepCountIs(3)`.
