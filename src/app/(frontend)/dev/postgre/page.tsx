@@ -59,19 +59,50 @@ export default function PostgresInspectorPage() {
   const [isSaving, setIsSaving] = useState(false);
 
   /**
-   * Fetches paginated rows and read-only column metadata for the active table.
+   * Manual refresh handler triggered by the Refresh button.
    */
-  const fetchTableData = useCallback(
-    async (tableName: TableName, targetPage: number) => {
-      setIsLoading(true);
-      setError(null);
-      setEditingCell(null);
+  const handleRefresh = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    setEditingCell(null);
 
+    try {
+      const res = await fetch(
+        `/api/dev/postgre?table=${activeTable}&page=${page}&limit=${limit}`
+      );
+      const data: PostgresApiResponse = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || 'Failed to load database table.');
+        setRows([]);
+        return;
+      }
+
+      setRows(data.rows);
+      setReadOnlyColumns(data.readOnlyColumns);
+      setTotal(data.pagination.total);
+    } catch (err) {
+      console.error('Failed to fetch table:', err);
+      setError('Network error while connecting to /api/dev/postgre.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [activeTable, page, limit]);
+
+  /**
+   * Synchronizes table rows whenever `activeTable` or `page` changes.
+   */
+  useEffect(() => {
+    let ignore = false;
+
+    async function loadTable() {
       try {
         const res = await fetch(
-          `/api/dev/postgre?table=${tableName}&page=${targetPage}&limit=${limit}`
+          `/api/dev/postgre?table=${activeTable}&page=${page}&limit=${limit}`
         );
         const data: PostgresApiResponse = await res.json();
+
+        if (ignore) return;
 
         if (!res.ok) {
           setError(data.error || 'Failed to load database table.');
@@ -83,24 +114,32 @@ export default function PostgresInspectorPage() {
         setReadOnlyColumns(data.readOnlyColumns);
         setTotal(data.pagination.total);
       } catch (err) {
-        console.error('Failed to fetch table:', err);
-        setError('Network error while connecting to /api/dev/postgre.');
+        if (!ignore) {
+          console.error('Failed to fetch table:', err);
+          setError('Network error while connecting to /api/dev/postgre.');
+        }
       } finally {
-        setIsLoading(false);
+        if (!ignore) {
+          setIsLoading(false);
+        }
       }
-    },
-    [limit]
-  );
+    }
 
-  useEffect(() => {
-    fetchTableData(activeTable, page);
-  }, [activeTable, page, fetchTableData]);
+    loadTable();
+
+    return () => {
+      ignore = true;
+    };
+  }, [activeTable, page, limit]);
 
   /**
    * Switches between allowed tables and resets pagination/filters.
    */
   const handleSelectTable = (tableName: TableName) => {
     if (tableName === activeTable) return;
+    setIsLoading(true);
+    setError(null);
+    setEditingCell(null);
     setActiveTable(tableName);
     setPage(1);
     if (tableName !== 'messages') {
@@ -251,7 +290,7 @@ const columns =
             <Button
               variant="outline"
               size="sm"
-              onClick={() => fetchTableData(activeTable, page)}
+              onClick={handleRefresh}
               disabled={isLoading}
               className="gap-1.5 rounded-full"
             >
@@ -469,11 +508,16 @@ const columns =
             </div>
 
             <div className="flex items-center gap-2">
-              <Button
+               <Button
                 variant="outline"
                 size="sm"
                 disabled={page <= 1 || isLoading}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => {
+                  setIsLoading(true);
+                  setError(null);
+                  setEditingCell(null);
+                  setPage((p) => Math.max(1, p - 1));
+                }}
                 className="h-7 px-2.5 text-xs"
               >
                 <ChevronLeft className="h-3.5 w-3.5 mr-1" />
@@ -486,7 +530,12 @@ const columns =
                 variant="outline"
                 size="sm"
                 disabled={page >= totalPages || isLoading}
-                onClick={() => setPage((p) => p + 1)}
+                onClick={() => {
+                  setIsLoading(true);
+                  setError(null);
+                  setEditingCell(null);
+                  setPage((p) => p + 1);
+                }}
                 className="h-7 px-2.5 text-xs"
               >
                 Next
